@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Accordeur</title>
+<meta name="claude:search" content="Accordeur de guitare personnel qui écoute le micro de l'iPhone et affiche la note jouée avec une aiguille et l'écart en cents. Plusieurs accordages (standard, Drop D, DADGAD, Open G…), La de référence réglable et son de référence. Web-app installable sur l'écran d'accueil, sans publicité.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Accordeur">
+<meta name="theme-color" content="#121212">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#121212;--panel:#1d1d1d;--ink:#f4efe8;--dim:#8f8a84;--red:#e0302a;--ok:#3ddc84;--warn:#ffb020;color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 Barlow,system-ui,sans-serif;overflow:hidden;
+ padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);user-select:none;-webkit-user-select:none}
+button,select{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+main{height:100%;display:flex;flex-direction:column;max-width:560px;margin:0 auto;padding:12px 16px 16px}
+header{display:flex;align-items:center;gap:10px}
+header h1{font:700 26px/1 'Barlow Condensed',sans-serif;letter-spacing:.5px;margin:0;flex:1}
+header h1 span{color:var(--red)}
+.ic{width:44px;height:44px;border-radius:12px;border:0;background:var(--panel);display:grid;place-items:center}
+.ic svg{width:22px;height:22px}
+.ic:focus-visible,.str:focus-visible,.chip:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+</style>
+<main>
+<header>
+ <h1>Accord<span>eur</span></h1>
+ <button class="ic" id="setBtn" aria-label="Réglages"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+</header>
+
+<style>
+.gauge{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;min-height:300px}
+.gauge svg{width:100%;max-width:440px;overflow:visible}
+#needle{transition:transform .09s linear;transform-origin:200px 210px}
+.note{text-align:center;margin-top:4px}
+#nName{font:700 clamp(72px,24vw,120px)/.9 'Barlow Condensed',sans-serif;transition:color .15s}
+#nName sub{font-size:.32em;color:var(--dim);vertical-align:baseline;margin-left:4px}
+#nInfo{color:var(--dim);font-size:15px;margin-top:6px;font-variant-numeric:tabular-nums}
+#hint{font-size:15px;color:var(--dim);text-align:center;margin:8px 0 0;min-height:22px}
+.ok #nName{color:var(--ok)}
+#led{fill:#333;transition:fill .15s}.ok #led{fill:var(--ok)}
+</style>
+<section class="gauge" id="gauge">
+ <svg viewBox="0 0 400 230" aria-hidden="true">
+  <g id="ticks"></g>
+  <rect x="190" y="18" width="20" height="10" rx="3" id="led"/>
+  <g id="needle"><line x1="200" y1="210" x2="200" y2="40" stroke="var(--red)" stroke-width="4" stroke-linecap="round"/><circle cx="200" cy="210" r="9" fill="var(--red)"/></g>
+ </svg>
+ <div class="note"><div id="nName">&nbsp;</div><div id="nInfo">Touchez « Démarrer »</div></div>
+</section>
+<p id="hint" role="status"></p>
+
+<style>
+.strings{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin-top:10px}
+.str{height:62px;border:0;border-radius:12px;background:var(--panel);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05}
+.str b{font:700 22px 'Barlow Condensed',sans-serif}.str small{font-size:11px;color:var(--dim)}
+.str.on{background:var(--ink);color:var(--bg)}.str.on small{color:#555}
+.str.hit{box-shadow:inset 0 0 0 2px var(--red)}
+.str.done::after{content:'';width:6px;height:6px;border-radius:3px;background:var(--ok);margin-top:3px}
+.row{display:flex;gap:8px;margin-top:10px}
+.chip{flex:1;height:48px;border-radius:12px;border:0;background:var(--panel);font-weight:600}
+.chip.on{background:var(--red);color:#fff}
+#start{height:56px;font-size:18px;background:var(--red);color:#fff}
+#start.live{background:var(--panel);color:var(--ink)}
+</style>
+<div class="strings" id="strings"></div>
+<div class="row">
+ <button class="chip" id="autoBtn">Auto</button>
+ <button class="chip" id="playBtn">♪ Écouter la corde</button>
+</div>
+<div class="row"><button class="chip" id="start">Démarrer</button></div>
+</main>
+
+<style>
+#sheet{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:flex-end;z-index:9}
+#sheet.open{display:flex}
+.panel{background:#1a1a1a;width:100%;max-width:560px;margin:0 auto;border-radius:20px 20px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom));max-height:85vh;overflow:auto}
+.panel h2{font:700 24px 'Barlow Condensed',sans-serif;margin:0 0 14px}
+.panel label{display:block;color:var(--dim);font-size:14px;margin:14px 0 6px}
+.panel select{width:100%;height:48px;border-radius:12px;background:var(--panel);border:0;padding:0 12px;font-size:16px}
+.step{display:flex;align-items:center;gap:8px}.step output{flex:1;text-align:center;font:700 26px 'Barlow Condensed',sans-serif}
+.step .ic{font-size:22px}
+.seg{display:flex;gap:6px}.seg .chip{height:44px}
+.panel .close{margin-top:20px;width:100%}
+.note-s{font-size:13px;color:var(--dim);margin-top:16px}
+</style>
+<div id="sheet" role="dialog" aria-modal="true" aria-labelledby="stTitle">
+ <div class="panel">
+  <h2 id="stTitle">Réglages</h2>
+  <label for="tuningSel">Accordage</label>
+  <select id="tuningSel"></select>
+  <label>La de référence</label>
+  <div class="step"><button class="ic" id="aMinus" aria-label="Diminuer">−</button><output id="aVal">440 Hz</output><button class="ic" id="aPlus" aria-label="Augmenter">+</button></div>
+  <label>Noms des notes</label>
+  <div class="seg"><button class="chip" data-nt="fr">Do Ré Mi</button><button class="chip" data-nt="en">C D E</button></div>
+  <label>Tolérance « juste »</label>
+  <div class="seg"><button class="chip" data-tol="2">±2 ¢</button><button class="chip" data-tol="4">±4 ¢</button><button class="chip" data-tol="7">±7 ¢</button></div>
+  <button class="chip on close" id="closeSet">OK</button>
+  <p class="note-s">Écran gardé allumé pendant l'écoute quand l'iPhone le permet. Fonctionne hors ligne une fois installé.</p>
+ </div>
+</div>
+
+<script src="pitch.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const FR=['Do','Do♯','Ré','Ré♯','Mi','Fa','Fa♯','Sol','Sol♯','La','La♯','Si'];
+const EN=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
+// Accordages : numéros MIDI, de la 6e corde (grave) à la 1re
+const TUNINGS=[
+ {n:'Standard (Mi La Ré Sol Si Mi)',m:[40,45,50,55,59,64]},
+ {n:'Drop D (Ré La Ré Sol Si Mi)',m:[38,45,50,55,59,64]},
+ {n:'Un demi-ton plus bas',m:[39,44,49,54,58,63]},
+ {n:'Un ton plus bas',m:[38,43,48,53,57,62]},
+ {n:'Drop C',m:[36,43,48,53,57,62]},
+ {n:'DADGAD',m:[38,45,50,55,57,62]},
+ {n:'Open G (Ré Sol Ré Sol Si Ré)',m:[38,43,50,55,59,62]},
+ {n:'Open D (Ré La Ré Fa♯ La Ré)',m:[38,45,50,54,57,62]},
+ {n:'Open E',m:[40,47,52,56,59,64]},
+ {n:'Chromatique (toutes les notes)',m:null}
+];
+let S={t:0,a:440,nt:'fr',tol:4};
+try{Object.assign(S,JSON.parse(localStorage.getItem('accordeur')||'{}'))}catch(e){}
+const save=()=>{try{localStorage.setItem('accordeur',JSON.stringify(S))}catch(e){}};
+let sel=-1, done=new Set();
+const names=()=>S.nt==='fr'?FR:EN;
+const mf=m=>S.a*Math.pow(2,(m-69)/12);
+const nm=m=>names()[((m%12)+12)%12];
+const oct=m=>Math.floor(m/12)-1;
+
+// Graduations
+{let g='';for(let c=-50;c<=50;c+=5){const a=c*1.4*Math.PI/180,big=c%25===0,r1=170,r2=big?150:160;
+ const x=(r)=>200+r*Math.sin(a),y=(r)=>210-r*Math.cos(a);
+ g+=`<line x1="${x(r1).toFixed(1)}" y1="${y(r1).toFixed(1)}" x2="${x(r2).toFixed(1)}" y2="${y(r2).toFixed(1)}" stroke="${c===0?'var(--ok)':'#555'}" stroke-width="${big?3:1.5}" stroke-linecap="round"/>`;
+ if(big&&c)g+=`<text x="${x(132).toFixed(1)}" y="${(y(132)+5).toFixed(1)}" fill="#777" font-size="13" text-anchor="middle" font-family="Barlow,sans-serif">${c>0?'+':''}${c}</text>`;}
+ g+=`<text x="40" y="225" fill="#777" font-size="14" font-family="Barlow,sans-serif">♭ trop bas</text><text x="360" y="225" fill="#777" font-size="14" text-anchor="end" font-family="Barlow,sans-serif">trop haut ♯</text>`;
+ $('ticks').innerHTML=g;}
+
+function renderStrings(){
+ const T=TUNINGS[S.t];const box=$('strings');
+ if(!T.m){box.style.display='none';$('autoBtn').parentElement.style.display='none';return}
+ box.style.display='';$('autoBtn').parentElement.style.display='';
+ box.innerHTML=T.m.map((m,i)=>`<button class="str${sel===i?' on':''}${done.has(i)?' done':''}" data-i="${i}" aria-label="Corde ${6-i}"><b>${nm(m)}</b><small>${mf(m).toFixed(1)}</small></button>`).join('');
+ $('autoBtn').classList.toggle('on',sel<0);
+}
+function renderSettings(){
+ $('tuningSel').innerHTML=TUNINGS.map((t,i)=>`<option value="${i}"${i==S.t?' selected':''}>${t.n}</option>`).join('');
+ $('aVal').textContent=S.a+' Hz';
+ document.querySelectorAll('[data-nt]').forEach(b=>b.classList.toggle('on',b.dataset.nt===S.nt));
+ document.querySelectorAll('[data-tol]').forEach(b=>b.classList.toggle('on',+b.dataset.tol===S.tol));
+}
+renderStrings();renderSettings();
+
+$('strings').addEventListener('click',e=>{const b=e.target.closest('.str');if(!b)return;const i=+b.dataset.i;sel=sel===i?-1:i;renderStrings();});
+$('autoBtn').onclick=()=>{sel=-1;renderStrings()};
+$('setBtn').onclick=()=>{renderSettings();$('sheet').classList.add('open')};
+$('closeSet').onclick=()=>$('sheet').classList.remove('open');
+$('sheet').onclick=e=>{if(e.target.id==='sheet')$('sheet').classList.remove('open')};
+$('tuningSel').onchange=e=>{S.t=+e.target.value;sel=-1;done.clear();save();renderStrings()};
+$('aMinus').onclick=()=>{S.a=Math.max(415,S.a-1);save();renderSettings();renderStrings()};
+$('aPlus').onclick=()=>{S.a=Math.min(466,S.a+1);save();renderSettings();renderStrings()};
+document.querySelectorAll('[data-nt]').forEach(b=>b.onclick=()=>{S.nt=b.dataset.nt;save();renderSettings();renderStrings()});
+document.querySelectorAll('[data-tol]').forEach(b=>b.onclick=()=>{S.tol=+b.dataset.tol;save();renderSettings()});
+
+// Audio
+let ctx=null,an=null,stream=null,buf=null,raf=0,wake=null,hist=[],shown=0,lastHit=0,okSince=0;
+async function start(){
+ try{
+  ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();
+  await ctx.resume();
+  stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+  const src=ctx.createMediaStreamSource(stream);
+  an=ctx.createAnalyser();an.fftSize=4096;src.connect(an);
+  buf=new Float32Array(an.fftSize);
+  $('start').textContent='Arrêter';$('start').classList.add('live');
+  $('nInfo').textContent='Jouez une corde…';
+  try{wake=await navigator.wakeLock?.request('screen')}catch(e){}
+  loop();
+ }catch(e){
+  $('hint').textContent=e.name==='NotAllowedError'?'Micro refusé : Réglages iPhone › Safari › Micro, puis réessayez.':'Micro indisponible ('+e.name+').';
+ }
+}
+function stop(){
+ cancelAnimationFrame(raf);stream?.getTracks().forEach(t=>t.stop());stream=null;
+ try{wake?.release()}catch(e){}wake=null;
+ $('start').textContent='Démarrer';$('start').classList.remove('live');
+ $('nInfo').textContent='En pause';$('gauge').classList.remove('ok');setNeedle(0,true);
+}
+$('start').onclick=()=>stream?stop():start();
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&stream)stop()});
+
+function setNeedle(c,idle){const v=Math.max(-50,Math.min(50,c));$('needle').style.transform=`rotate(${v*1.4}deg)`;$('needle').style.opacity=idle?.35:1;}
+setNeedle(0,true);
+
+function target(f){
+ const midi=69+12*Math.log2(f/S.a);
+ const T=TUNINGS[S.t];
+ if(!T.m)return{m:Math.round(midi),i:-1};
+ if(sel>=0)return{m:T.m[sel],i:sel};
+ let bi=0;T.m.forEach((m,i)=>{if(Math.abs(midi-m)<Math.abs(midi-T.m[bi]))bi=i});
+ return{m:T.m[bi],i:bi};
+}
+function loop(){
+ raf=requestAnimationFrame(loop);
+ an.getFloatTimeDomainData(buf);
+ const r=detectPitch(buf,ctx.sampleRate,{fMin:55,fMax:1100});
+ const now=performance.now();
+ if(r.freq>0&&r.clarity>0.85){
+  hist.push(r.freq);if(hist.length>5)hist.shift();
+  const f=[...hist].sort((a,b)=>a-b)[hist.length>>1];
+  const t=target(f);const tf=mf(t.m);
+  let c=1200*Math.log2(f/tf);
+  // si on vise une corde précise et qu'on est très loin, on indique le sens
+  shown=Math.abs(c-shown)>30?c:shown+(c-shown)*0.35;
+  lastHit=now;
+  const ok=Math.abs(shown)<=S.tol;
+  $('gauge').classList.toggle('ok',ok);
+  setNeedle(shown,false);
+  $('nName').innerHTML=`${nm(t.m)}<sub>${oct(t.m)}</sub>`;
+  $('nInfo').textContent=`${f.toFixed(1)} Hz · ${shown>0?'+':''}${shown.toFixed(1)} ¢`;
+  let h='';
+  if(Math.abs(c)>50)h=c<0?'Beaucoup trop bas : resserrez la mécanique':'Beaucoup trop haut : détendez la mécanique';
+  else if(ok)h='Juste ✓';else h=c<0?'Un peu bas ↑ resserrez':'Un peu haut ↓ détendez';
+  $('hint').textContent=h;
+  if(ok){if(!okSince)okSince=now;if(now-okSince>600&&t.i>=0&&!done.has(t.i)){done.add(t.i);renderStrings();navigator.vibrate?.(30)}}else okSince=0;
+  document.querySelectorAll('.str').forEach(b=>b.classList.toggle('hit',+b.dataset.i===t.i));
+ }else if(now-lastHit>900){
+  hist=[];okSince=0;$('gauge').classList.remove('ok');setNeedle(shown,true);
+  document.querySelectorAll('.str.hit').forEach(b=>b.classList.remove('hit'));
+  if(now-lastHit>2500)$('hint').textContent='';
+ }
+}
+
+// Son de référence (corde choisie, ou corde détectée en dernier)
+$('playBtn').onclick=async()=>{
+ const T=TUNINGS[S.t];if(!T.m)return;
+ let i=sel>=0?sel:(+document.querySelector('.str.hit')?.dataset.i);
+ if(!(i>=0)){$('hint').textContent='Choisissez d\'abord une corde ci-dessus';return}
+ ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();await ctx.resume();
+ const f=mf(T.m[i]),t0=ctx.currentTime,g=ctx.createGain();g.connect(ctx.destination);
+ g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(.35,t0+.01);g.gain.exponentialRampToValueAtTime(.001,t0+2.5);
+ [[1,1],[2,.5],[3,.25],[4,.12]].forEach(([k,a])=>{const o=ctx.createOscillator(),og=ctx.createGain();o.frequency.value=f*k;og.gain.value=a;o.connect(og).connect(g);o.start(t0);o.stop(t0+2.6)});
+};
+
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
